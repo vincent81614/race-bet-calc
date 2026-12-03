@@ -63,6 +63,13 @@
   <div id="summary"></div>
 </div>
 
+<div class="card" id="rawBox" hidden>
+  <details>
+    <summary>讀到的文字（數字不對時看這裡）</summary>
+    <pre id="rawText" style="white-space:pre-wrap;font-size:12px;margin:6px 0 0"></pre>
+  </details>
+</div>
+
 <div class="card">
   <details id="pasteBox">
     <summary>手動貼上辨識文字</summary>
@@ -153,8 +160,19 @@ function parseText(raw) {
     const m = l.match(/([^\s\d%:：]{1,10}隊)$/);
     if (m && !/^隊伍$/.test(m[1])) out.names.push(m[1]);
   }
-  for (const m of text.matchAll(/(\d{1,2}(?:\.\d{1,2})?)\s*%/g)) out.rates.push(parseFloat(m[1]));
-  for (const m of text.matchAll(/(?<![\d.])(\d{1,2}\.\d{3,4})(?![\d%])/g)) out.odds.push(parseFloat(m[1]));
+  // 每種讀法都試，挑第一個剛好讀到 4 個的（原況文字偶爾會漏掉 %、或賠率剛好只有 1～2 位小數）
+  const all = (re) => [...text.matchAll(re)].map(m => parseFloat(m[1]));
+  const pick = (...cands) => cands.find(c => c.length === 4) ?? cands.reduce((a, b) => (b.length > a.length ? b : a));
+  const sum100 = (c) => c.length === 4 && Math.abs(c.reduce((a, b) => a + b, 0) - 100) < 1;
+  const ratePct = all(/(\d{1,2}(?:\.\d{1,2})?)\s*%/g);
+  const rateLabel = all(/勝率\s*[:：]?\s*(\d{1,2}(?:\.\d{1,2})?)(?![\d.])/g);
+  out.rates = sum100(ratePct) ? ratePct : sum100(rateLabel) ? rateLabel : pick(ratePct, rateLabel);
+  const oddsLabel = all(/賠率\s*[:：]?\s*(\d{1,2}\.\d{1,4})(?![\d.])/g);
+  const odds34 = all(/(?<![\d.])(\d{1,2}\.\d{3,4})(?![\d.]|\s*%)/g);
+  // 小數 1～4 位、後面不是 %：先拿掉已經當成勝率的數字（漏 % 時勝率也長這樣）
+  const rateSet = new Set(out.rates.map(String));
+  const oddsAny = all(/(?<![\d.])(\d{1,2}\.\d{1,4})(?![\d.]|\s*%)/g).filter(v => v > 1 && !rateSet.has(String(v)));
+  out.odds = pick(oddsLabel, odds34, oddsAny);
 
   // 賽道：情報費 100＝法斯帝、250＝烈日（法斯帝也可能押 250，但那時一定也有 100）
   const solo = new Set(lines.filter(l => /^\d+$/.test(l)));
@@ -168,6 +186,7 @@ function parseText(raw) {
 
   const intel = text.match(/打聽次數?\s*(\d+)\s*\/\s*(\d+)/) || text.match(/(?<![\d.])(\d)\s*\/\s*(\d)(?![\d.])/);
   if (intel) out.intel = [+intel[1], +intel[2]];
+  out.raw = text;
   return out;
 }
 
@@ -181,7 +200,8 @@ function applyParsed(p) {
     };
   }
   if (p.rates.length < 4 || p.odds.length < 4) {
-    notes.push(["只讀到 " + p.rates.length + " 個勝率、" + p.odds.length + " 個賠率，空的請手動補", "warn"]);
+    notes.push(["只讀到 " + p.rates.length + " 個勝率、" + p.odds.length + " 個賠率，空的請手動補。" +
+      "常見原因：懸浮按鈕、通知蓋到數字，或畫面還在動畫中。可以展開下方「讀到的文字」截圖回報", "warn"]);
   }
   if (p.track != null) {
     track = p.track; localStorage.setItem("track", track);
@@ -190,6 +210,8 @@ function applyParsed(p) {
     notes.push(["賽道沒判斷到，請確認上面選的對", "warn"]);
   }
   $("balance").value = p.balance ?? "";
+  $("rawText").textContent = p.raw;
+  $("rawBox").hidden = false;
   if (p.intel && p.intel[0] < p.intel[1]) notes.push(["還能打聽 " + (p.intel[1] - p.intel[0]) + " 次，打聽完再算", "warn"]);
 }
 
