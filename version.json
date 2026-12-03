@@ -1,0 +1,6 @@
+{
+  "versionCode": 6,
+  "versionName": "1.5.0",
+  "apk": "race-bet.apk",
+  "notes": "新增版本檢查：之後有新版會自動提示，按一下就能更新。"
+}
