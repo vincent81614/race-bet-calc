@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1219">
+<title>押注計算</title>
+<style>
+  :root { --bg:#0f1219; --panel:#171a24; --chip:#2a3042; --text:#f1f5f9; --dim:#94a3b8;
+          --good:#4ade80; --bad:#f87171; --warn:#fbbf24; --hi:rgba(34,197,94,.2); }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.45 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+         padding: max(12px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); }
+  h1 { font-size:20px; margin:4px 2px 10px; }
+  .card { background:var(--panel); border-radius:12px; padding:10px; margin-bottom:10px; }
+  .chips { display:flex; gap:6px; }
+  .chips button { flex:1; border:0; border-radius:8px; padding:8px 0; background:var(--chip);
+                  color:var(--text); font:inherit; font-size:14px; }
+  .chips button.on { background:var(--good); color:#000; font-weight:700; }
+  .lim { color:var(--dim); font-size:12px; margin:6px 2px 0; }
+  table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  th { color:var(--dim); font-weight:400; font-size:12px; text-align:right; padding:2px 3px; }
+  th:first-child, td:first-child { text-align:left; }
+  td { padding:3px; text-align:right; vertical-align:middle; }
+  tr.bet td { background:var(--hi); }
+  tr.bet td:first-child { border-radius:6px 0 0 6px; } tr.bet td:last-child { border-radius:0 6px 6px 0; }
+  input { width:100%; background:#0b0e14; color:var(--text); border:1px solid #333a4d; border-radius:6px;
+          padding:5px 3px; font:inherit; font-size:16px; letter-spacing:-.2px; text-align:right; }
+  input.name { text-align:left; font-size:14px; }
+  input:invalid, input.bad { border-color:var(--bad); }
+  .ret { font-variant-numeric:tabular-nums; }
+  .pos { color:var(--good); } .neg { color:var(--bad); } .dim { color:var(--dim); }
+  .sug { font-weight:700; }
+  .line { margin:6px 2px 0; font-size:14px; }
+  .warn { color:var(--warn); }
+  .row2 { display:flex; gap:8px; align-items:center; margin-top:8px; }
+  .row2 label { color:var(--dim); font-size:13px; white-space:nowrap; }
+  .row2 input { max-width:140px; }
+  details { color:var(--dim); font-size:13px; }
+  details summary { color:var(--text); font-size:14px; padding:2px; }
+  textarea { width:100%; min-height:90px; background:#0b0e14; color:var(--text); border:1px solid #333a4d;
+             border-radius:6px; font-size:14px; padding:6px; }
+  .btn { border:0; border-radius:8px; padding:8px 12px; background:var(--chip); color:var(--text); font:inherit; margin-top:6px; }
+  ol, ul { padding-left:20px; margin:6px 0; }
+</style>
+</head>
+<body>
+<h1>押注計算</h1>
+
+<div class="card">
+  <div class="chips" id="chips"></div>
+  <div class="lim" id="lim"></div>
+</div>
+
+<div class="card">
+  <table>
+    <colgroup><col style="width:29%"><col style="width:17%"><col style="width:22%"><col style="width:12%"><col style="width:20%"></colgroup>
+    <thead><tr><th>隊伍</th><th>勝率%</th><th>賠率</th><th>回收</th><th id="sugHead">建議</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="row2"><label>籌碼（可空白）</label><input id="balance" inputmode="numeric" placeholder="不限"></div>
+  <div id="summary"></div>
+</div>
+
+<div class="card">
+  <details id="pasteBox">
+    <summary>手動貼上辨識文字</summary>
+    <p>在「照片」打開投注截圖 → 長按文字 → 全選 → 拷貝，貼到這裡：</p>
+    <textarea id="paste" placeholder="貼上截圖裡的文字"></textarea>
+    <button class="btn" id="pasteBtn">讀取</button>
+  </details>
+</div>
+
+<div class="card">
+  <details id="setup">
+    <summary>第一次使用：設定捷徑（約 2 分鐘）</summary>
+    <ol>
+      <li>打開「捷徑」App → 右上角 ＋ 新增捷徑，名稱取「押注計算」。</li>
+      <li>加入動作「<b>截取螢幕畫面</b>」。</li>
+      <li>加入「<b>從影像擷取文字</b>」，輸入選上一步的「螢幕截圖」。</li>
+      <li>加入「<b>URL 編碼</b>」，輸入選「影像中的文字」。</li>
+      <li>加入「<b>文字</b>」，內容先貼上下面這串網址，緊接著插入變數「URL 編碼文字」：<br>
+        <input id="setupUrl" readonly style="text-align:left;font-size:13px;margin:4px 0"><button class="btn" id="copyUrl">拷貝網址</button></li>
+      <li>加入「<b>顯示網頁</b>」，輸入選上一步的「文字」。</li>
+      <li>設定 → 輔助使用 → 觸控 → <b>背面輕點</b> → 輕點兩下 → 選「押注計算」。</li>
+    </ol>
+    <p>之後在遊戲的投注畫面（先打聽完）敲手機背面兩下，就會跳出這頁算好的結果；看完按「完成」回遊戲。截圖只在捷徑裡用，不會存進相簿。</p>
+    <p>第一次執行時捷徑會問能不能讀取網址，選「允許」。不想設捷徑也可以用上面的「手動貼上辨識文字」。</p>
+  </details>
+</div>
+
+<div class="card">
+  <details>
+    <summary>怎麼算的</summary>
+    <ul>
+      <li>回收 = 勝率 × 賠率：每押 1 籌碼平均拿回多少。</li>
+      <li>回收 &gt; 1 的隊押到上限，其餘不押；都 &lt; 1 就這局不押。</li>
+      <li>沒打聽前四隊回收都一樣（法斯帝約 0.85、烈日約 0.80），打聽後才常出現 &gt; 1 的隊，所以先打聽完再算。</li>
+      <li>期望值是長期平均，單局一樣可能全輸。</li>
+      <li>辨識文字只在這個頁面裡計算（放在網址 # 後面，不會傳到伺服器）。</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const TRACKS = [
+  { name: "法斯帝", min: 250, max: 1000 },
+  { name: "烈日", min: 750, max: 3000 },
+  { name: "矮人", min: 2500, max: 10000 },
+  { name: "精靈", min: 7500, max: 30000 },
+];
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString("en-US");
+
+let track = +(localStorage.getItem("track") ?? 1);
+let teams = [0, 1, 2, 3].map(i => ({ name: "第" + (i + 1) + "隊", rate: "", odds: "" }));
+let notes = [];   // 讀取時的提示（賽道自動判斷、讀不到的欄位…）
+
+/** 同 App 的 Strategy.plan：回收 > 1 的隊押上限，籌碼不夠時先押回收最高的。 */
+function plan(ts, t, balance) {
+  const bets = ts.map(() => 0);
+  let budget = balance ?? Infinity;
+  ts.map((x, i) => i).filter(i => ts[i].ret > 1).sort((a, b) => ts[b].ret - ts[a].ret).forEach(i => {
+    const amt = Math.min(t.max, budget);
+    if (amt >= t.min) { bets[i] = amt; budget -= amt; }
+  });
+  const total = bets.reduce((a, b) => a + b, 0);
+  // 遊戲的獎金無條件捨去
+  const outcomes = ts.map((x, i) => Math.floor(bets[i] * x.odds) - total);
+  const expected = ts.reduce((s, x, i) => s + x.p * outcomes[i], 0);
+  const chance = ts.reduce((s, x, i) => s + (outcomes[i] > 0 ? x.p : 0), 0);
+  return { bets, total, outcomes, expected, chance };
+}
+
+/**
+ * 解析「從影像擷取文字」或「原況文字」拷貝出來的字串。
+ * 只靠格式找數字：勝率帶 %、賠率是小數點後 3～4 位、隊名以「隊」結尾，依出現順序對應四隊。
+ * 欄位順序就算被打散（先四個勝率再四個賠率），出現順序仍是由上到下，對得起來。
+ */
+function parseText(raw) {
+  const text = raw.normalize("NFKC").replace(/\r/g, "");
+  const lines = text.split("\n").map(s => s.trim()).filter(Boolean);
+  const out = { names: [], rates: [], odds: [], notes: [] };
+
+  for (const l of lines) {
+    const m = l.match(/([^\s\d%:：]{1,10}隊)$/);
+    if (m && !/^隊伍$/.test(m[1])) out.names.push(m[1]);
+  }
+  for (const m of text.matchAll(/(\d{1,2}(?:\.\d{1,2})?)\s*%/g)) out.rates.push(parseFloat(m[1]));
+  for (const m of text.matchAll(/(?<![\d.])(\d{1,2}\.\d{3,4})(?![\d%])/g)) out.odds.push(parseFloat(m[1]));
+
+  // 賽道：情報費 100＝法斯帝、250＝烈日（法斯帝也可能押 250，但那時一定也有 100）
+  const solo = new Set(lines.filter(l => /^\d+$/.test(l)));
+  if (solo.has("100")) out.track = 0; else if (solo.has("250")) out.track = 1;
+
+  // 籌碼：第一個隊名之前、≥ 1000 的整數（右上角）
+  const firstName = lines.findIndex(l => /隊$/.test(l));
+  const before = (firstName < 0 ? lines : lines.slice(0, firstName)).join(" ");
+  const bal = [...before.matchAll(/(?<![\d.])(\d{4,7})(?![\d.%])/g)].map(m => +m[1]).find(n => n >= 1000);
+  if (bal) out.balance = bal;
+
+  const intel = text.match(/打聽次數?\s*(\d+)\s*\/\s*(\d+)/) || text.match(/(?<![\d.])(\d)\s*\/\s*(\d)(?![\d.])/);
+  if (intel) out.intel = [+intel[1], +intel[2]];
+  return out;
+}
+
+function applyParsed(p) {
+  notes = [];
+  for (let i = 0; i < 4; i++) {
+    teams[i] = {
+      name: p.names[i] ?? "第" + (i + 1) + "隊",
+      rate: p.rates[i] != null ? String(p.rates[i]) : "",
+      odds: p.odds[i] != null ? String(p.odds[i]) : "",
+    };
+  }
+  if (p.rates.length < 4 || p.odds.length < 4) {
+    notes.push(["只讀到 " + p.rates.length + " 個勝率、" + p.odds.length + " 個賠率，空的請手動補", "warn"]);
+  }
+  if (p.track != null) {
+    track = p.track; localStorage.setItem("track", track);
+    notes.push(["賽道依情報費判斷為 " + TRACKS[track].name, "dim"]);
+  } else {
+    notes.push(["賽道沒判斷到，請確認上面選的對", "warn"]);
+  }
+  $("balance").value = p.balance ?? "";
+  if (p.intel && p.intel[0] < p.intel[1]) notes.push(["還能打聽 " + (p.intel[1] - p.intel[0]) + " 次，打聽完再算", "warn"]);
+}
+
+function renderChips() {
+  $("chips").innerHTML = "";
+  TRACKS.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.textContent = t.name;
+    if (i === track) b.className = "on";
+    b.onclick = () => { track = i; localStorage.setItem("track", i); renderChips(); compute(); };
+    $("chips").appendChild(b);
+  });
+  const t = TRACKS[track];
+  $("lim").textContent = "每隊押注 " + fmt(t.min) + "～" + fmt(t.max);
+  $("sugHead").textContent = "建議≤" + fmt(t.max);
+}
+
+function renderRows() {
+  const tb = $("rows");
+  tb.innerHTML = "";
+  teams.forEach((t, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML =
+      '<td><input class="name" value=""></td>' +
+      '<td><input inputmode="decimal" class="rate"></td>' +
+      '<td><input inputmode="decimal" class="odds"></td>' +
+      '<td class="ret"></td><td class="sug"></td>';
+    const [n, r, o] = tr.querySelectorAll("input");
+    n.value = t.name; r.value = t.rate; o.value = t.odds;
+    n.oninput = () => { t.name = n.value; };
+    r.oninput = () => { t.rate = r.value; compute(); };
+    o.oninput = () => { t.odds = o.value; compute(); };
+    tb.appendChild(tr);
+  });
+}
+
+function compute() {
+  const t = TRACKS[track];
+  const trs = $("rows").children;
+  const ts = teams.map(x => {
+    const p = parseFloat(x.rate) / 100, odds = parseFloat(x.odds);
+    return { p, odds, ret: p * odds, ok: p > 0 && p < 1 && odds > 1 };
+  });
+  const lines = [];
+  ts.forEach((x, i) => {
+    trs[i].querySelector(".rate").classList.toggle("bad", teams[i].rate !== "" && !(x.p > 0 && x.p < 1));
+    trs[i].querySelector(".odds").classList.toggle("bad", teams[i].odds !== "" && !(x.odds > 1));
+  });
+  if (!ts.every(x => x.ok)) {
+    ts.forEach((x, i) => {
+      trs[i].className = "";
+      trs[i].querySelector(".ret").textContent = x.ok ? x.ret.toFixed(2) : "–";
+      trs[i].querySelector(".ret").className = "ret " + (x.ok ? (x.ret > 1 ? "pos" : "neg") : "dim");
+      trs[i].querySelector(".sug").textContent = "";
+    });
+    lines.push(["四隊勝率、賠率都填好就會算", "dim"]);
+    return showLines(lines);
+  }
+  const balRaw = $("balance").value.replace(/[^\d]/g, "");
+  const balance = balRaw ? +balRaw : null;
+  const pl = plan(ts, t, balance);
+  ts.forEach((x, i) => {
+    const tr = trs[i];
+    tr.className = pl.bets[i] > 0 ? "bet" : "";
+    const rc = tr.querySelector(".ret");
+    rc.textContent = x.ret.toFixed(2);
+    rc.className = "ret " + (x.ret > 1 ? "pos" : "neg");
+    const sc = tr.querySelector(".sug");
+    sc.textContent = pl.bets[i] > 0 ? "押 " + fmt(pl.bets[i]) : "不押";
+    sc.className = "sug " + (pl.bets[i] > 0 ? "pos" : "dim");
+  });
+  if (pl.total > 0) {
+    const win = Math.max(...pl.outcomes.filter((o, i) => pl.bets[i] > 0));
+    lines.push(["期望 " + (pl.expected >= 0 ? "+" : "−") + fmt(Math.round(Math.abs(pl.expected))) +
+      "・中 +" + fmt(win) + "／沒中 −" + fmt(pl.total) + "・賺錢率 " + Math.round(pl.chance * 100) + "%", "pos"]);
+  } else {
+    let best = 0; ts.forEach((x, i) => { if (x.ret > ts[best].ret) best = i; });
+    lines.push(["都 < 1，這局不押（硬要押就最小額押 " + teams[best].name + "）", "warn"]);
+  }
+  const sum = ts.reduce((s, x) => s + x.p, 0);
+  if (Math.abs(sum - 1) > 0.01) lines.push(["勝率加起來 " + (sum * 100).toFixed(2) + "%，不是 100%，可能有數字讀錯", "warn"]);
+  if (balance != null && pl.total > 0 && balance < ts.filter(x => x.ret > 1).length * t.max) {
+    lines.push(["籌碼不夠全押滿，已先押回收最高的", "warn"]);
+  }
+  showLines(lines.concat(notes));
+}
+
+function showLines(lines) {
+  $("summary").innerHTML = "";
+  for (const [s, c] of lines) {
+    const d = document.createElement("div");
+    d.className = "line " + c; d.textContent = s;
+    $("summary").appendChild(d);
+  }
+}
+
+function loadFromHash() {
+  const h = location.hash.slice(1);
+  if (!h) return false;
+  let raw = h.startsWith("t=") ? h.slice(2) : h;
+  try { raw = decodeURIComponent(raw); } catch (e) { /* 捷徑已解碼過的話就直接用 */ }
+  applyParsed(parseText(raw));
+  return true;
+}
+
+$("balance").oninput = compute;
+$("setupUrl").value = location.href.split("#")[0] + "#t=";
+$("copyUrl").onclick = () => navigator.clipboard.writeText($("setupUrl").value).then(() => { $("copyUrl").textContent = "已拷貝"; });
+// 沒帶資料打開（例如朋友第一次點連結）就先展開設定說明
+if (!location.hash) $("setup").open = true;
+$("pasteBtn").onclick = () => {
+  applyParsed(parseText($("paste").value));
+  renderChips(); renderRows(); compute();
+  $("pasteBox").open = false;
+};
+window.addEventListener("hashchange", () => { loadFromHash(); renderChips(); renderRows(); compute(); });
+
+loadFromHash();
+renderChips(); renderRows(); compute();
+</script>
+</body>
+</html>
