@@ -95,7 +95,7 @@
     <summary>怎麼算的</summary>
     <ul>
       <li>回收 = 勝率 × 賠率：每押 1 籌碼平均拿回多少。</li>
-      <li>回收 &gt; 1 的隊押到上限，其餘不押；都 &lt; 1 就這局不押。</li>
+      <li>回收 &gt; 1 的隊押到上限，其餘不押；都 &lt; 1 時（要押才能進下一局）就押最小額在回收最高的隊，虧最少。</li>
       <li>沒打聽前四隊回收都一樣（法斯帝約 0.85、烈日約 0.80），打聽後才常出現 &gt; 1 的隊，所以先打聽完再算。</li>
       <li>期望值是長期平均，單局一樣可能全輸。</li>
       <li>辨識文字只在這個頁面裡計算（放在網址 # 後面，不會傳到伺服器）。</li>
@@ -125,12 +125,18 @@ function plan(ts, t, balance) {
     const amt = Math.min(t.max, budget);
     if (amt >= t.min) { bets[i] = amt; budget -= amt; }
   });
+  // 都不划算，但要押才能進下一局：最小額押回收最高（虧最少）的隊
+  let forced = false;
+  if (bets.every(b => b === 0)) {
+    let best = 0; ts.forEach((x, i) => { if (x.ret > ts[best].ret) best = i; });
+    if (ts[best].ret <= 1 && budget >= t.min) { bets[best] = t.min; forced = true; }
+  }
   const total = bets.reduce((a, b) => a + b, 0);
   // 遊戲的獎金無條件捨去
   const outcomes = ts.map((x, i) => Math.floor(bets[i] * x.odds) - total);
   const expected = ts.reduce((s, x, i) => s + x.p * outcomes[i], 0);
   const chance = ts.reduce((s, x, i) => s + (outcomes[i] > 0 ? x.p : 0), 0);
-  return { bets, total, outcomes, expected, chance };
+  return { bets, total, outcomes, expected, chance, forced };
 }
 
 /**
@@ -255,13 +261,16 @@ function compute() {
     sc.textContent = pl.bets[i] > 0 ? "押 " + fmt(pl.bets[i]) : "不押";
     sc.className = "sug " + (pl.bets[i] > 0 ? "pos" : "dim");
   });
-  if (pl.total > 0) {
+  if (pl.forced) {
+    const i = pl.bets.findIndex(b => b > 0);
+    lines.push(["都 < 1：押最小額 " + fmt(pl.total) + " 在 " + teams[i].name + " 就好（遊戲裡按一下 ＋；要押才能進下一局，平均虧 " +
+      fmt(Math.round(-pl.expected)) + "）", "warn"]);
+  } else if (pl.total > 0) {
     const win = Math.max(...pl.outcomes.filter((o, i) => pl.bets[i] > 0));
     lines.push(["期望 " + (pl.expected >= 0 ? "+" : "−") + fmt(Math.round(Math.abs(pl.expected))) +
       "・中 +" + fmt(win) + "／沒中 −" + fmt(pl.total) + "・賺錢率 " + Math.round(pl.chance * 100) + "%", "pos"]);
   } else {
-    let best = 0; ts.forEach((x, i) => { if (x.ret > ts[best].ret) best = i; });
-    lines.push(["都 < 1，這局不押（硬要押就最小額押 " + teams[best].name + "）", "warn"]);
+    lines.push(["籌碼不夠押最小額 " + fmt(t.min), "warn"]);
   }
   const sum = ts.reduce((s, x) => s + x.p, 0);
   if (Math.abs(sum - 1) > 0.01) lines.push(["勝率加起來 " + (sum * 100).toFixed(2) + "%，不是 100%，可能有數字讀錯", "warn"]);
