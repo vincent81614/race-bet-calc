@@ -41,12 +41,33 @@
   details summary { color:var(--text); font-size:14px; padding:2px; }
   textarea { width:100%; min-height:90px; background:#0b0e14; color:var(--text); border:1px solid #333a4d;
              border-radius:6px; font-size:14px; padding:6px; }
+  .pick { display:flex; gap:8px; margin-top:8px; }
+  .pick a { flex:1; text-align:center; text-decoration:none; border-radius:10px; padding:12px 4px; background:var(--chip); color:var(--text); font-weight:700; }
+  .pick a.on { background:var(--good); color:#000; }
+  .dl { display:block; text-align:center; text-decoration:none; background:var(--good); color:#000; font-weight:700; border-radius:10px; padding:12px; margin:8px 0; }
   .btn { border:0; border-radius:8px; padding:8px 12px; background:var(--chip); color:var(--text); font:inherit; margin-top:6px; }
   ol, ul { padding-left:20px; margin:6px 0; }
 </style>
 </head>
 <body>
 <h1>押注計算</h1>
+
+<div class="card" id="intro" hidden>
+  「幸運☆疾馳」押注小幫手：讀投注畫面的勝率、賠率，算出該押哪隊、押多少。選你的手機：
+  <div class="pick"><a href="#" id="pickAndroid">Android</a><a href="#" id="pickIos">iPhone</a></div>
+</div>
+
+<div class="card" id="androidBox" hidden>
+  <b>Android：安裝 App（懸浮球，點一下就算，可自動下注）</b>
+  <a class="dl" href="race-bet.apk" download>下載 APK（v1.4.0，約 21MB）</a>
+  <ol>
+    <li>下載完點開安裝；如果跳出「不允許安裝不明應用程式」，照提示允許瀏覽器安裝。</li>
+    <li>打開「押注計算」→ 按「前往無障礙設定」→ 找到「押注計算」打開。</li>
+    <li>如果無障礙設定裡是灰色、按不了（Android 13 以後的保護）：到 設定 → 應用程式 → 押注計算 → 右上角 ⋮ →「允許受限制的設定」，再回去打開。</li>
+    <li>畫面上出現「EV」懸浮球就完成了。進遊戲投注畫面、打聽完，點 EV 看結果；面板上可以打開「自動下注」。</li>
+  </ol>
+  <p class="dim">無障礙權限只用來顯示懸浮球、截圖讀數字、幫你按押注按鈕；截圖不存檔、不上傳。需要 Android 11 以上。</p>
+</div>
 
 <div class="card">
   <div class="chips" id="chips"></div>
@@ -324,7 +345,24 @@ $("balance").oninput = compute;
 $("setupUrl").value = location.href.split("#")[0] + "#t=";
 $("copyUrl").onclick = () => navigator.clipboard.writeText($("setupUrl").value).then(() => { $("copyUrl").textContent = "已拷貝"; });
 // 沒帶資料打開（例如朋友第一次點連結）就先展開設定說明
-if (!location.hash) $("setup").open = true;
+// 直接打開（沒帶辨識結果）＝新使用者：顯示選手機，依系統先幫他選好
+if (!location.hash) {
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const showOs = (android) => {
+    $("androidBox").hidden = !android;
+    $("setup").open = !android;
+    $("pickAndroid").className = android ? "on" : "";
+    $("pickIos").className = android ? "" : "on";
+    (android ? $("androidBox") : $("setup")).scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  $("intro").hidden = false;
+  $("pickAndroid").onclick = (e) => { e.preventDefault(); showOs(true); };
+  $("pickIos").onclick = (e) => { e.preventDefault(); showOs(false); };
+  $("androidBox").hidden = !isAndroid;
+  $("setup").open = !isAndroid;
+  $("pickAndroid").className = isAndroid ? "on" : "";
+  $("pickIos").className = isAndroid ? "" : "on";
+}
 $("pasteBtn").onclick = () => {
   applyParsed(parseText($("paste").value));
   renderChips(); renderRows(); compute();
