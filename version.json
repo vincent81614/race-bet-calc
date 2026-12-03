@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5.0",
+  "versionCode": 7,
+  "versionName": "1.5.1",
   "apk": "race-bet.apk",
-  "notes": "新增版本檢查：之後有新版會自動提示，按一下就能更新。"
+  "notes": "修正說明文字：打聽情報會同時改變勝率和賠率，建議打聽完再算。"
 }
