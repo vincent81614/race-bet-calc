@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.5.1",
+  "versionCode": 8,
+  "versionName": "1.5.2",
   "apk": "race-bet.apk",
-  "notes": "修正說明文字：打聽情報會同時改變勝率和賠率，建議打聽完再算。"
+  "notes": "新關卡矮人國（情報費 500、押注上限 10,000）會自動判斷賽道了。"
 }
